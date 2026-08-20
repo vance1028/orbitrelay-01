@@ -23,17 +23,14 @@ func (s *Service) CreateTelemetryJobsBulk(ctx context.Context, meta RequestMeta,
 	var telemetry_jobs []domain.TelemetryJob
 	err := s.repo.InTx(ctx, func(tx repository.Repository) error {
 		for _, input := range inputs {
-			_, ok := tx.(interface {
+			placement, ok := tx.(interface {
 				ValidateMissionSatellite(context.Context, string, string) error
 			})
 			if !ok {
 				return fmt.Errorf("task placement repository unavailable")
 			}
-			if input.MissionID == "" {
-				return fmt.Errorf("task mission is required: %w", domain.ErrConflict)
-			}
-			if input.SatelliteID == "" {
-				return fmt.Errorf("task satellite is required: %w", domain.ErrConflict)
+			if err := placement.ValidateMissionSatellite(ctx, input.MissionID, input.SatelliteID); err != nil {
+				return err
 			}
 			task, err := tx.CreateTelemetryJob(ctx, input)
 			if err != nil {
